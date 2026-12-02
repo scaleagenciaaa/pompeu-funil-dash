@@ -78,6 +78,10 @@ $CAP30_FROM     = '2026-09-30'
 #   duas DOBRARIA LPV/cliques. Regra: nos dias que a NOVA cobre, usa SO a nova; dias anteriores = antiga.
 $QID_META_LIVE2 = '17xTn-w1F3gaJqrgrQjPLqZi2Nt4x1-i0_AUhs2hz7Cc'   # 18/11: Meta mudou de fonte -> planilha 17xTn aba gid201 (conta CA05, desde 20/10; antes 1xJQ3 gid0 — mesmos numeros)
 $G_META_LIVE2   = 201
+# 02/12: a partir de 01/12 as queries do webinar caem nas abas GERAL da mesma planilha 17xTn, junto com outros funis
+#   (MPI/SIP) -> o filtro de campanha do funil (campMust) ja separa. GERAL vence nos dias que cobre; abas antigas = dias anteriores.
+$G_GERAL_META   = 'GERAL META'
+$G_GERAL_GOOG   = 'GERAL GOOGLE'
 
 $root    = Split-Path -Parent $MyInvocation.MyCommand.Path
 $dataDir = Join-Path $root 'data'
@@ -374,6 +378,8 @@ function Build-Funnel($key, $tagPfx, $gMeta, $gGoog, $gLeads, $gPesq, $metaId = 
   $fMeta = Get-Csv $metaId $gMeta "$key`_meta"
   $fMeta2 = if ($metaId2 -ne '') { Get-Csv $metaId2 $gMeta2 "$key`_meta2" } else { $null }   # Meta conta NOVA (21/10)
   $fGoog = if ($null -ne $gGoog) { Get-Csv $(if ($googId -ne '') { $googId } else { $metaId }) $gGoog "$key`_goog" } else { $null }   # Google na planilha do Meta do funil, ou na $googId (fonte propria, 18/11)
+  $fMeta3 = if ($metaId2 -ne '') { Get-Csv $metaId2 $G_GERAL_META "$key`_meta3" } else { $null }   # Meta aba GERAL (desde 01/12)
+  $fGoog2 = if ($googId -ne '' -and $null -ne $gGoog) { Get-Csv $googId $G_GERAL_GOOG "$key`_goog2" } else { $null }   # Google aba GERAL (desde 01/12)
   $fLead = Get-Csv $leadsId $gLeads "$key`_leads"
   $fLead2 = if ($gLeads2 -ne '') { Get-Csv $leadsId $gLeads2 "$key`_leads2" } else { $null }   # 2a aba de leads (live = v8+v9)
   $fPesq = if ($null -ne $gPesq) { Get-Csv $leadsId $gPesq "$key`_pesq" } else { $null }   # 2-dias ainda sem pesquisa
@@ -428,10 +434,15 @@ function Build-Funnel($key, $tagPfx, $gMeta, $gGoog, $gLeads, $gPesq, $metaId = 
     Write-Host ("   [meta $label] data=col$mDtCol camp=col$mCamCol conjunto=col$mSetCol anuncio=col$mAdCol gasto=col$mSpCol lpv=col$mLpCol cliques=col$mCkCol · {0} linhas · R$ {1:n2} c/ imposto{2}" -f $nRows, $spSum, $(if ($nSkip) { " · $nSkip linhas puladas (dia coberto pela nova)" } else { '' }))
   }
   $metaNewDates = New-Object 'System.Collections.Generic.HashSet[string]'
-  if ($null -ne $fMeta2) { ParseMeta $fMeta2 'nova' $null $metaNewDates }
+  $metaGeralDates = New-Object 'System.Collections.Generic.HashSet[string]'
+  if ($null -ne $fMeta3) { ParseMeta $fMeta3 'geral' $null $metaGeralDates }
+  if ($null -ne $fMeta2) { ParseMeta $fMeta2 'nova' $metaGeralDates $metaNewDates }
+  foreach ($gd in $metaGeralDates) { [void]$metaNewDates.Add($gd) }   # antiga pula dias cobertos pela geral OU pela nova
   ParseMeta $fMeta 'antiga' $metaNewDates $null
   # ---- GOOGLE queries : Day,Campaign,AdGroup,Ad,Cost,Impr,Clicks,Conversions (pulado se $gGoog nulo). Header-aware.
-  if ($null -ne $fGoog) {
+  # ParseGoog: le UMA planilha de query Google. $skipDates = dias cobertos pela aba GERAL (02/12) · $collectDates = registra dias lidos.
+  function ParseGoog($fGoog, $label, $skipDates, $collectDates) {
+    $nRows = 0; $nSkip = 0; $spSum = 0.0
     $gHdr = @(); $gLines0 = [System.IO.File]::ReadAllLines($fGoog, [Text.Encoding]::UTF8)
     if ($gLines0.Length -gt 0) { $gh0 = $gLines0[0]; if ($gh0.Length -ge 2 -and $gh0[0] -eq '"' -and $gh0[$gh0.Length - 1] -eq '"') { $gHdr = $gh0.Substring(1, $gh0.Length - 2) -split '","', -1 } else { $gHdr = $gh0 -split ',', -1 } }
     $gCamCol = ColOf $gHdr @('Campaign Name', 'Campaign', 'Campanha') 1
@@ -448,6 +459,9 @@ function Build-Funnel($key, $tagPfx, $gMeta, $gGoog, $gLeads, $gPesq, $metaId = 
       $d = DKey $r[0]; if ($d -eq '') { continue }
       if ($dateFrom -ne '' -and $d -lt $dateFrom) { continue }   # cap30: gasto so a partir de 30/09
       $cnm = QN $r[$gCamCol] $decodeUtm; if (-not (CampOk $cnm $d)) { continue }
+      if ($null -ne $skipDates -and $skipDates.Count -gt 0 -and $skipDates.Contains($d)) { $nSkip++; continue }   # dia coberto pela aba GERAL
+      if ($null -ne $collectDates) { [void]$collectDates.Add($d) }
+      $nRows++; $spSum += (PNum $r[$gSpCol])
       if ($googUnifyCamp -ne '' -and -not (KeepGoog $cnm)) { $cnm = $googUnifyCamp }   # unifica o google antigo (UTM quebrada), MAS deixa as novas (LEVA_NOVA/REVISADO) separadas
       $ci = Intern $CampArr $CampMap $cnm
       $si = Intern $SetArr  $SetMap  (QN $r[$gSetCol] $decodeUtm)
@@ -458,7 +472,11 @@ function Build-Funnel($key, $tagPfx, $gMeta, $gGoog, $gLeads, $gPesq, $metaId = 
       if ($gCkCol -ge 0 -and $r.Count -gt $gCkCol) { $n.ck += (PNum $r[$gCkCol]) }
       if ($gPxCol -ge 0 -and $r.Count -gt $gPxCol) { $n.px += (PNum $r[$gPxCol]) }
     }
+    Write-Host ("   [google $label] {0} linhas · R$ {1:n2}{2}" -f $nRows, $spSum, $(if ($nSkip) { " · $nSkip linhas puladas (dia coberto pela GERAL)" } else { '' }))
   }
+  $googGeralDates = New-Object 'System.Collections.Generic.HashSet[string]'
+  if ($null -ne $fGoog2) { ParseGoog $fGoog2 'geral' $null $googGeralDates }
+  if ($null -ne $fGoog) { ParseGoog $fGoog 'antiga' $googGeralDates $null }
   Write-Host ("   [{0:n1}s] queries parsed" -f $T.Elapsed.TotalSeconds)
 
   # ---- LEADS : Nome,Email,WhatsApp,Tag,src,medium,campaign,term,content,Timestamp
