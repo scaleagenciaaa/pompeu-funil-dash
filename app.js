@@ -2083,7 +2083,10 @@
       plan: [[5890, 842], [5750, 1036], [5450, 774], [5820, 956], [6850, 990], [5780, 1241], [7460, 1161]], planNote: 'meta R$ 50 mil · plano atualizado do cliente' },
     // S8: meta R$70k (Google 55k + Meta 15k c/ imposto), plano por dia do cliente (qua 25/11 já feito).
     { key: 's8', label: 'Webinar S8', from: '2026-11-25', to: '2026-12-01', de: 'qua 25/11', ate: 'ter 01/12 (19h30)', goal: 70000,
-      plan: [[6657, 770], [7460, 2260], [7450, 2050], [7870, 2030], [9150, 2320], [7510, 2830], [8903, 2740]], planNote: 'meta R$ 70 mil · plano do cliente 26/11' }
+      plan: [[6657, 770], [7460, 2260], [7450, 2050], [7870, 2030], [9150, 2320], [7510, 2830], [8903, 2740]], planNote: 'meta R$ 70 mil · plano do cliente 26/11' },
+    // S9: meta R$80k (Google 60.050 + Meta 19.950 c/ imposto), plano por dia do cliente.
+    { key: 's9', label: 'Webinar S9', from: '2026-12-02', to: '2026-12-08', de: 'qua 02/12', ate: 'ter 08/12 (19h30)', goal: 80000,
+      plan: [[8100, 2950], [7850, 2500], [8150, 2650], [8500, 2800], [9850, 2850], [8150, 3150], [9450, 3050]], planNote: 'meta R$ 80 mil · plano do cliente 02/12' }
   ], 's', 'Webinar');
   // ♾️ PERPÉTUO S1 · meta = R$5k (1ª versão 28/10 usava qua→ter; corrigido 31/10 p/ ter→seg, ver abaixo), MESMA distribuição do plano S3 original
   //   (Google [1000,1500,1700,2000,2800,3800,3200] / Meta [0,200,200,300,1000,1200,1100] de 20k) × 0,25 -> Google 4k + Meta 1k
