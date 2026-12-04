@@ -2123,8 +2123,8 @@
   // FUNIL QUARTA (04/12): semana QUI → QUA (19h30). Meta R$5k só pelo TOTAL (pool, Google + Meta somados),
   //   peso por dia = formato dos outros funis (dia 1 fraco, pico no penúltimo). Semanas novas aparecem sozinhas, sem meta.
   var QUA_WEEKS = extendWeeks([
-    { key: 'q1', label: 'Quarta S1', from: '2026-12-03', to: '2026-12-09', de: 'qui 03/12', ate: 'qua 09/12 (19h30)', goal: 5000, pool: true,
-      plan: [[250], [425], [475], [575], [950], [1250], [1075]], planNote: 'meta R$ 5 mil' }
+    { key: 'q1', label: 'Quarta S1', from: '2026-12-03', to: '2026-12-09', de: 'qui 03/12', ate: 'qua 09/12 (19h30)', goal: 3000, pool: true,   // 04/12: cliente corrigiu a meta p/ R$3k
+      plan: [[150], [255], [285], [345], [570], [750], [645]], planNote: 'meta R$ 3 mil' }
   ], 'q', 'Quarta');
   var QUA_SEL = null;
   function quaByKey(k) { for (var i = 0; i < QUA_WEEKS.length; i++) if (QUA_WEEKS[i].key === k) return QUA_WEEKS[i]; return null; }
