@@ -340,6 +340,8 @@
         dview = weekNav(LOTES, LOTE_SEL) + loteView(LOTE_SEL, st.lo, st.hi);
       } else if (sub === 'perp') {
         dview = perpView(st.lo, st.hi);
+      } else if (sub === 'qua') {
+        dview = quaView(st.lo, st.hi);
       } else if (sub === 'pages') {
         dview = pagesView(st.lo, st.hi);
       } else if (hasScore) {
@@ -355,10 +357,10 @@
       }
       body.innerHTML =
         (edBadge ? '<div class="ed-badge-wrap">' + edBadge + '</div>' : '') +
-        (sub === 'consol' || sub === 'acomp' || sub === 'resp' || sub === 'v2' || sub === 'leads' || sub === 'cap30' || sub === 'pages' || sub === 'lotes' || sub === 'perp' || (sub === 'perfil' && hasScore) ? '' : kpiRow(key, a, false)) + dview;
+        (sub === 'consol' || sub === 'acomp' || sub === 'resp' || sub === 'v2' || sub === 'leads' || sub === 'cap30' || sub === 'pages' || sub === 'lotes' || sub === 'perp' || sub === 'qua' || (sub === 'perfil' && hasScore) ? '' : kpiRow(key, a, false)) + dview;
       if (sub === 'v2') mountV2();
       if (sub === 'perp') tierDaily($('#ch-tier-perp'), TIER_G || []);
-      if (sub === 'lotes' || sub === 'perp') Array.prototype.forEach.call(body.querySelectorAll('.lote-btn'), function (b) { b.addEventListener('click', function () { if (sub === 'perp') PERP_SEL = b.getAttribute('data-lote'); else LOTE_SEL = b.getAttribute('data-lote'); renderFunnel(CUR); }); });
+      if (sub === 'lotes' || sub === 'perp' || sub === 'qua') Array.prototype.forEach.call(body.querySelectorAll('.lote-btn'), function (b) { b.addEventListener('click', function () { if (sub === 'perp') PERP_SEL = b.getAttribute('data-lote'); else if (sub === 'qua') QUA_SEL = b.getAttribute('data-lote'); else LOTE_SEL = b.getAttribute('data-lote'); renderFunnel(CUR); }); });
       if (sub === 'leads') orgDaily($('#ch-org'), ORG_G.days, ORG_G.topN, ORG_G.srcColor);
       if (sub === 'otim') drawCharts(key, a);
       if (sub === 'resp') respRateDaily($('#ch-resp-' + key), (RESP_G && RESP_G.dayArr) || []);
@@ -2039,6 +2041,15 @@
     var banner = '<div class="banner" style="margin-bottom:14px">♾️ <div><b>Funil Segunda · ' + esc(L.label) + '</b> — webinar na segunda, captação de <b>' + L.de + '</b> → <b>' + L.ate + '</b>' + w.filt + '. Campanhas com a tag final <b>funil-perpetuo</b> (Meta + Google), separadas do funil Terça. Leads = 3 listas, uma por faixa de investimento (<b>$297</b> aba v11 · <b>$469</b> aba v10 · <b>$797</b> planilha de leads da página), só utm_campaign funil-perpetuo, sem duplicar email. Meta com imposto ×1,1385; Google sem. <span style="color:var(--muted2)">A semana vira toda terça. Use a barra de período acima pra filtrar dias dentro da semana.</span></div></div>';
     return weekNav(PERP_WEEKS, PERP_SEL) + captacaoView(fc, w.from, w.to, banner, 'Sem gasto das campanhas funil-perpetuo ainda. · atualiza a cada 3h.', weekGoalHtml(L, fc)) + invTierSection(P0, w.from, w.to);
   }
+  // 📅 FUNIL QUARTA (04/12): webinar na quarta, capta QUI → QUA. Campanhas com "QUARTA" no nome (Meta + Google), separadas do funil Terça.
+  function quaView(lo, hi) {
+    var Q0 = D.qua; if (!Q0) return '<div class="empty" style="padding:56px 20px">Sem dados do funil Quarta ainda (aparece na próxima atualização).</div>';
+    var L = quaByKey(QUA_SEL); if (!L) { QUA_SEL = weekDefault(QUA_WEEKS); L = quaByKey(QUA_SEL); }
+    var fc = { key: L.key, grain: Q0.grain, daily: Q0.daily };
+    var w = weekRange(L, lo, hi);
+    var banner = '<div class="banner" style="margin-bottom:14px">📅 <div><b>Funil Quarta · ' + esc(L.label) + '</b> — webinar na quarta, captação de <b>' + L.de + '</b> → <b>' + L.ate + '</b>' + w.filt + '. Campanhas com <b>QUARTA</b> no nome (FUNIL QUARTA / WBN-QUARTA, Meta + Google), separadas do funil Terça. Leads = aba v10, só utm_campaign do funil quarta, sem duplicar email. Meta com imposto ×1,1385; Google sem. <span style="color:var(--muted2)">A semana vira toda quinta. Use a barra de período acima pra filtrar dias dentro da semana.</span></div></div>';
+    return weekNav(QUA_WEEKS, QUA_SEL) + captacaoView(fc, w.from, w.to, banner, 'Sem gasto das campanhas do funil quarta ainda. · atualiza a cada 30 min.', weekGoalHtml(L, fc));
+  }
   function cap30View(lo, hi) {
     var banner = '<div class="banner" style="margin-bottom:14px">🚀 <div><b>Captação 30/09</b> — gasto e leads <b>a partir de 30/09</b>: queries do YOUTUBE_LIVE (Meta + Google) cruzadas com os leads novos da <b>aba v9</b> (deduplicados por email). Meta com imposto ×1,1385; Google sem.</div></div>';
     return captacaoView(D.cap30, lo, hi, banner, 'Sem dados de captação a partir de 30/09 ainda. · atualiza a cada 3h.');
@@ -2109,6 +2120,14 @@
     { key: 'p4', label: 'Perpétuo S4', from: '2026-11-17', to: '2026-11-23', de: 'ter 17/11', ate: 'seg 23/11 (19h30)', goal: 5000, fill: 'g',
       plan: [[790, 1137], [370, 114], [350, 114], [370, 114], [440, 114], [370, 114], [490, 113]], planNote: 'plano do cliente 19/11 · Google fica com o que sobra da meta total' }
   ], 'p', 'Perpétuo');
+  // FUNIL QUARTA (04/12): semana QUI → QUA (19h30). Meta R$5k só pelo TOTAL (pool, Google + Meta somados),
+  //   peso por dia = formato dos outros funis (dia 1 fraco, pico no penúltimo). Semanas novas aparecem sozinhas, sem meta.
+  var QUA_WEEKS = extendWeeks([
+    { key: 'q1', label: 'Quarta S1', from: '2026-12-03', to: '2026-12-09', de: 'qui 03/12', ate: 'qua 09/12 (19h30)', goal: 5000, pool: true,
+      plan: [[250], [425], [475], [575], [950], [1250], [1075]], planNote: 'meta R$ 5 mil' }
+  ], 'q', 'Quarta');
+  var QUA_SEL = null;
+  function quaByKey(k) { for (var i = 0; i < QUA_WEEKS.length; i++) if (QUA_WEEKS[i].key === k) return QUA_WEEKS[i]; return null; }
   // sub-abas por semana nas abas Funil Terça e Funil Segunda (pedido 28/10: não abrir uma aba de topo por semana)
   function weekDefault(list) {
     var t = weekToday(), k = list[0].key;
@@ -2416,9 +2435,10 @@
   var mounted = {};
   var CUR = 'live';   // funil único da dash: Live YouTube
   function show(tab) {
-    var subs = { otim: 1, roas: 1, perfil: 1, resp: 1, acomp: 1, consol: 1, v2: 1, leads: 1, cap30: 1, pages: 1, lotes: 1, perp: 1 };
+    var subs = { otim: 1, roas: 1, perfil: 1, resp: 1, acomp: 1, consol: 1, v2: 1, leads: 1, cap30: 1, pages: 1, lotes: 1, perp: 1, qua: 1 };
     if (loteByKey(tab)) { LOTE_SEL = tab; tab = 'lotes'; }   // link #s2/#s5 -> aba Funil Terça na semana certa
-    else if (perpByKey(tab)) { PERP_SEL = tab; tab = 'perp'; }   // link #p2 -> aba Funil Segunda na semana certa
+    else if (perpByKey(tab)) { PERP_SEL = tab; tab = 'perp'; }
+    else if (quaByKey(tab)) { QUA_SEL = tab; tab = 'qua'; }   // link #q1 -> aba Quarta na semana certa   // link #p2 -> aba Funil Segunda na semana certa
     if (!subs[tab]) tab = 'otim';
     Array.prototype.forEach.call(document.querySelectorAll('#mainTabs .tab'), function (b) { b.classList.toggle('active', b.getAttribute('data-tab') === tab); });
     DSUB = tab;
