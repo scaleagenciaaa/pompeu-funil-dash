@@ -2097,7 +2097,11 @@
       plan: [[6657, 770], [7460, 2260], [7450, 2050], [7870, 2030], [9150, 2320], [7510, 2830], [8903, 2740]], planNote: 'meta R$ 70 mil · plano do cliente 26/11' },
     // S9: meta R$80k (Google 60.050 + Meta 19.950 c/ imposto), plano por dia do cliente.
     { key: 's9', label: 'Webinar S9', from: '2026-12-02', to: '2026-12-08', de: 'qua 02/12', ate: 'ter 08/12 (19h30)', goal: 80000,
-      plan: [[8100, 2950], [7850, 2500], [8150, 2650], [8500, 2800], [9850, 2850], [8150, 3150], [9450, 3050]], planNote: 'meta R$ 80 mil · plano do cliente 02/12' }
+      plan: [[8100, 2950], [7850, 2500], [8150, 2650], [8500, 2800], [9850, 2850], [8150, 3150], [9450, 3050]], planNote: 'meta R$ 80 mil · plano do cliente 02/12' },
+    // S10: meta R$100k (Google 75k + Meta 25k c/ imposto), plano do cliente 13/12. Qua+Qui vieram juntos (G 10.494 / M 646) -> dividi pelo gasto real de cada dia.
+    //   O replan automático reajusta dom/seg/ter pelo que já foi gasto (total por plataforma fixo).
+    { key: 's10', label: 'Webinar S10', from: '2026-12-09', to: '2026-12-15', de: 'qua 09/12', ate: 'ter 15/12 (até a aula)', goal: 100000,
+      plan: [[7466, 621], [3028, 25], [11350, 4300], [13350, 5050], [14200, 5350], [17850, 6750], [7756, 2904]], planNote: 'meta R$ 100 mil · plano do cliente 13/12' }
   ], 's', 'Webinar');
   // ♾️ PERPÉTUO S1 · meta = R$5k (1ª versão 28/10 usava qua→ter; corrigido 31/10 p/ ter→seg, ver abaixo), MESMA distribuição do plano S3 original
   //   (Google [1000,1500,1700,2000,2800,3800,3200] / Meta [0,200,200,300,1000,1200,1100] de 20k) × 0,25 -> Google 4k + Meta 1k
