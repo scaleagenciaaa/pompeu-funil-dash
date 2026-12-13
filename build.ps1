@@ -1121,6 +1121,36 @@ function Build-OrgLeads {
 }
 $orgLeads = Build-OrgLeads
 
+# ---- ENTRADA NOS GRUPOS (funil Terça, 13/12): 3 grupos de WhatsApp, 1 por faixa de capacidade de aporte
+#   (o lead cai no grupo pela resposta "quanto consegue investir/mês" = tag -297/-469/-797). Planilha de leads ($LID),
+#   abas Data | Entrou | Saiu | Total. Mapeamento conferido pelo volume diário × invTiers do live.
+$GRUPOS = @(
+  @{ k = 't797'; gid = 2129469734 },   # aba s3fg1IU159
+  @{ k = 't469'; gid = 1802875792 },   # aba tvz0fLkdB7
+  @{ k = 't297'; gid = 790566299 }     # aba 0eZlKog1bx
+)
+function Build-Grupos {
+  $out = New-Object System.Collections.ArrayList
+  foreach ($g in $GRUPOS) {
+    try {
+      $f = Get-Csv $LID $g.gid "grupo_$($g.k)"
+      $days = New-Object System.Collections.ArrayList
+      foreach ($r in @(Read-Rows $f)) {
+        if ($r.Count -lt 3) { continue }
+        $ts = "$($r[0])".Trim(); if ($ts -notmatch '^(\d{2})/(\d{2})/(\d{4})$') { continue }
+        $d = "$($matches[3])-$($matches[2])-$($matches[1])"
+        $in = 0; [void][int]::TryParse(("$($r[1])" -replace '\D', ''), [ref]$in)
+        $ou = 0; [void][int]::TryParse(("$($r[2])" -replace '\D', ''), [ref]$ou)
+        [void]$days.Add(@{ d = $d; i = $in; o = $ou })
+      }
+      [void]$out.Add(@{ k = $g.k; gid = $g.gid; days = @($days) })
+      Write-Host "   [grupos] $($g.k): $($days.Count) dias"
+    } catch { Write-Host "   [grupos] $($g.k) FALHOU: $_" }
+  }
+  return @($out)
+}
+$grupos = Build-Grupos
+
 $payload = @{
   generatedAt   = (Get-Date).ToUniversalTime().ToString('o')
   generatedAtBR = $nowBR.ToString('dd/MM/yyyy HH:mm')
@@ -1140,6 +1170,7 @@ $payload = @{
   perp          = FunnelPayload $perp
   qua           = FunnelPayload $qua
   orgLeads      = $orgLeads
+  grupos        = $grupos
   pesquisa      = @{
     surveyStart = $SURVEY_START
     dims        = @($pesqDims)

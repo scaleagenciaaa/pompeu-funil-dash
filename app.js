@@ -342,6 +342,8 @@
         dview = perpView(st.lo, st.hi);
       } else if (sub === 'qua') {
         dview = quaView(st.lo, st.hi);
+      } else if (sub === 'grupos') {
+        dview = gruposView(st.lo, st.hi);
       } else if (sub === 'pages') {
         dview = pagesView(st.lo, st.hi);
       } else if (hasScore) {
@@ -357,10 +359,11 @@
       }
       body.innerHTML =
         (edBadge ? '<div class="ed-badge-wrap">' + edBadge + '</div>' : '') +
-        (sub === 'consol' || sub === 'acomp' || sub === 'resp' || sub === 'v2' || sub === 'leads' || sub === 'cap30' || sub === 'pages' || sub === 'lotes' || sub === 'perp' || sub === 'qua' || (sub === 'perfil' && hasScore) ? '' : kpiRow(key, a, false)) + dview;
+        (sub === 'consol' || sub === 'acomp' || sub === 'resp' || sub === 'v2' || sub === 'leads' || sub === 'cap30' || sub === 'pages' || sub === 'lotes' || sub === 'perp' || sub === 'qua' || sub === 'grupos' || (sub === 'perfil' && hasScore) ? '' : kpiRow(key, a, false)) + dview;
       if (sub === 'v2') mountV2();
       if (sub === 'perp') tierDaily($('#ch-tier-perp'), TIER_G || []);
-      if (sub === 'lotes' || sub === 'perp' || sub === 'qua') Array.prototype.forEach.call(body.querySelectorAll('.lote-btn'), function (b) { b.addEventListener('click', function () { if (sub === 'perp') PERP_SEL = b.getAttribute('data-lote'); else if (sub === 'qua') QUA_SEL = b.getAttribute('data-lote'); else LOTE_SEL = b.getAttribute('data-lote'); renderFunnel(CUR); }); });
+      if (sub === 'lotes' || sub === 'perp' || sub === 'qua' || sub === 'grupos') Array.prototype.forEach.call(body.querySelectorAll('.lote-btn'), function (b) { b.addEventListener('click', function () { if (sub === 'perp') PERP_SEL = b.getAttribute('data-lote'); else if (sub === 'qua') QUA_SEL = b.getAttribute('data-lote'); else if (sub === 'grupos') GRP_SEL = b.getAttribute('data-lote'); else LOTE_SEL = b.getAttribute('data-lote'); renderFunnel(CUR); }); });
+      if (sub === 'grupos') grpChart($('#ch-grp'), GRP_G || []);
       if (sub === 'leads') orgDaily($('#ch-org'), ORG_G.days, ORG_G.topN, ORG_G.srcColor);
       if (sub === 'otim') drawCharts(key, a);
       if (sub === 'resp') respRateDaily($('#ch-resp-' + key), (RESP_G && RESP_G.dayArr) || []);
@@ -2050,6 +2053,115 @@
     var banner = '<div class="banner" style="margin-bottom:14px">📅 <div><b>Funil Quarta · ' + esc(L.label) + '</b> — webinar na quarta, captação de <b>' + L.de + '</b> → <b>' + L.ate + '</b>' + w.filt + '. Campanhas com <b>QUARTA</b> no nome (FUNIL QUARTA / WBN-QUARTA, Meta + Google), separadas do funil Terça. Leads = aba v10, só utm_campaign do funil quarta, sem duplicar email. Meta com imposto ×1,1385; Google sem. <span style="color:var(--muted2)">A semana vira toda quinta. Use a barra de período acima pra filtrar dias dentro da semana.</span></div></div>';
     return weekNav(QUA_WEEKS, QUA_SEL) + captacaoView(fc, w.from, w.to, banner, 'Sem gasto das campanhas do funil quarta ainda. · atualiza a cada 30 min.', weekGoalHtml(L, fc));
   }
+  /* =====================================================================
+     💬 ENTRADA NOS GRUPOS (funil Terça, 13/12) — 3 grupos de WhatsApp, 1 por faixa
+     de capacidade de aporte (o lead é mandado pro grupo pela resposta "quanto consegue
+     investir/mês" = tag -297/-469/-797). Entradas/saídas por dia vêm da planilha de
+     leads (abas s3fg1IU159=$797, tvz0fLkdB7=$469, 0eZlKog1bx=$297); leads por faixa =
+     invTiers do funil Terça. Taxa de entrada = entraram ÷ leads da faixa no dia.
+  ===================================================================== */
+  var GRP_SEL = null, GRP_G = null;
+  function grpFn() { return (D.cap30 && arr(D.cap30.invTiers).length) ? D.cap30 : D.live; }
+  function grpWeeks() {
+    var G = arr(D.grupos), min = null;
+    G.forEach(function (g) { arr(g.days).forEach(function (x) { if (!min || x.d < min) min = x.d; }); });
+    if (!min) return [];
+    var t = weekToday();
+    return [{ key: 'gall', label: 'Desde o início', from: min, to: t }].concat(LOTES.filter(function (L) { return L.to >= min; }));
+  }
+  function grpRateCol(r) { return r == null ? 'var(--muted2)' : r >= 0.8 ? 'var(--teal)' : r >= 0.5 ? 'var(--gold)' : 'var(--red)'; }
+  function gruposView(lo, hi) {
+    var G = arr(D.grupos);
+    if (!G.length) return '<div class="empty" style="padding:56px 20px">Sem dados de entrada nos grupos ainda (aparece na próxima atualização).</div>';
+    var WK = grpWeeks(), L = null;
+    WK.forEach(function (w) { if (w.key === GRP_SEL) L = w; });
+    if (!L) { L = WK[WK.length - 1]; WK.forEach(function (w) { if (w.key !== 'gall' && w.from <= weekToday()) L = w; }); GRP_SEL = L.key; }
+    var w = weekRange(L, lo, hi), from = w.from, to = w.to;
+    var f = grpFn(), TK = ['t797', 't469', 't297'];
+    var byD = {};
+    function day(d) { return byD[d] || (byD[d] = { d: d, ld: 0, sp: 0, t797: 0, t469: 0, t297: 0, i: { t797: 0, t469: 0, t297: 0 }, o: { t797: 0, t469: 0, t297: 0 } }); }
+    arr(f.invTiers).forEach(function (x) { if (x.d < from || x.d > to) return; var o = day(x.d); o.t797 += x.t797 || 0; o.t469 += x.t469 || 0; o.t297 += x.t297 || 0; o.ld += (x.t797 || 0) + (x.t469 || 0) + (x.t297 || 0) + (x.tNone || 0); });
+    arr(f.daily).forEach(function (r) { if (r.date < from || r.date > to || r.p === 'o') return; day(r.date).sp += r.sp || 0; });
+    G.forEach(function (g) { arr(g.days).forEach(function (x) { if (x.d < from || x.d > to) return; var o = day(x.d); o.i[g.k] += x.i || 0; o.o[g.k] += x.o || 0; }); });
+    var days = Object.keys(byD).sort().map(function (k) { return byD[k]; });
+    var grpMin = WK.length ? WK[0].from : from;
+    days = days.filter(function (x) { return x.d >= grpMin; });   // antes da 1ª linha das abas não há contagem de grupo
+    var tot = { ld: 0, sp: 0, i: 0, o: 0 }, per = {};
+    TK.forEach(function (k) { per[k] = { ld: 0, i: 0, o: 0 }; });
+    days.forEach(function (x) { tot.ld += x.ld; tot.sp += x.sp; TK.forEach(function (k) { per[k].ld += x[k]; per[k].i += x.i[k]; per[k].o += x.o[k]; tot.i += x.i[k]; tot.o += x.o[k]; }); });
+    GRP_G = days;
+    var defs = {}; TIER_DEF.forEach(function (t) { defs[t.k] = t; });
+    var rate = tot.ld ? tot.i / tot.ld : null;
+    var cards = '<div class="kpi-row">' +
+      card3('👥 Leads do funil', fInt(tot.ld), '<span>Funil Terça · ' + dfmt(from) + '–' + dfmt(to) + '</span>') +
+      card3('💬 Entraram nos grupos', fInt(tot.i), '<span>soma dos 3 grupos</span>') +
+      card3('📈 Taxa de entrada', '<span style="color:' + grpRateCol(rate) + '">' + fPct(rate) + '</span>', '<span>entraram ÷ leads</span>') +
+      card3('🚪 Saíram', fInt(tot.o), '<span>' + fPct(tot.i ? tot.o / tot.i : null) + ' de quem entrou · líquido ' + fInt(tot.i - tot.o) + '</span>') +
+      card3('💰 Custo por entrada', tot.i ? fBRL(tot.sp / tot.i) : '—', '<span>investido ' + fBRL0(tot.sp) + ' ÷ entradas · CPL ' + (tot.ld ? fBRL(tot.sp / tot.ld) : '—') + '</span>') +
+      '</div>';
+    var rows = TK.map(function (k) {
+      var p = per[k], t = defs[k], r = p.ld ? p.i / p.ld : null;
+      return '<tr><td style="text-align:left"><span class="dot" style="background:' + t.col + '"></span> <b>Grupo ' + t.lab + '</b> <span style="color:var(--muted2)">' + esc(t.cap) + '</span></td>' +
+        '<td>' + fInt(p.ld) + '</td><td>' + fInt(p.i) + '</td><td><b style="color:' + grpRateCol(r) + '">' + fPct(r) + '</b></td>' +
+        '<td>' + fInt(p.o) + '</td><td>' + fPct(p.i ? p.o / p.i : null) + '</td><td>' + fInt(p.i - p.o) + '</td>' +
+        '<td>' + fPct(tot.i ? p.i / tot.i : null, 0) + '</td></tr>';
+    }).join('');
+    var table = '<div class="card tbl-card"><table class="vtbl"><thead><tr><th style="text-align:left">Grupo (faixa de aporte/mês)</th><th>Leads</th><th>Entraram</th><th>Taxa de entrada</th><th>Saíram</th><th>% saída</th><th>Líquido</th><th>% das entradas</th></tr></thead><tbody>' + rows +
+      '<tr style="font-weight:700;border-top:1px solid var(--line)"><td style="text-align:left">Total</td><td>' + fInt(tot.ld) + '</td><td>' + fInt(tot.i) + '</td><td><b style="color:' + grpRateCol(rate) + '">' + fPct(rate) + '</b></td><td>' + fInt(tot.o) + '</td><td>' + fPct(tot.i ? tot.o / tot.i : null) + '</td><td>' + fInt(tot.i - tot.o) + '</td><td>100%</td></tr>' +
+      '</tbody></table></div>';
+    function cell(i, ld) { var r = ld ? i / ld : null; return '<td>' + fInt(i) + ' <span style="color:var(--muted2)">/ ' + fInt(ld) + '</span><div style="font-weight:700;color:' + grpRateCol(r) + '">' + fPct(r) + '</div></td>'; }
+    var drows = days.slice().reverse().map(function (x) {
+      var ti = x.i.t797 + x.i.t469 + x.i.t297, to2 = x.o.t797 + x.o.t469 + x.o.t297;
+      return '<tr><td style="text-align:left">' + weekLab(x.d) + '</td><td>' + fInt(x.ld) + '</td>' + cell(ti, x.ld) +
+        TK.map(function (k) { return cell(x.i[k], x[k]); }).join('') + '<td>' + fInt(to2) + '</td></tr>';
+    }).join('');
+    var dtable = '<div class="card tbl-card"><table class="vtbl"><thead><tr><th style="text-align:left">Dia</th><th>Leads</th><th>Total · entraram / leads</th>' +
+      TK.map(function (k) { return '<th><span class="dot" style="background:' + defs[k].col + '"></span> ' + defs[k].lab + '</th>'; }).join('') + '<th>Saíram</th></tr></thead><tbody>' + drows + '</tbody></table></div>';
+    var legend = TK.map(function (k) { return '<span><i style="background:' + defs[k].col + '"></i>' + defs[k].lab + '</span>'; }).join('') + '<span><i style="background:#c9d4ea"></i>Total</span>';
+    var chart = '<div class="chart-card"><div class="chart-head"><h4>Taxa de entrada por dia · por grupo</h4><div class="legend">' + legend + '</div></div><div id="ch-grp"></div><div class="chart-foot">Entraram no grupo ÷ leads da mesma faixa no dia. Passe o mouse pra ver os números.</div></div>';
+    var banner = '<div class="banner" style="margin-bottom:14px">💬 <div><b>Entrada nos grupos · Funil Terça</b>' + (L.key === 'gall' ? ' — desde ' + dfmt(L.from) : ' · ' + esc(L.label) + ' (' + L.de + ' → ' + L.ate + ')') + w.filt + '. Depois do cadastro o lead vai pra um grupo diferente conforme a resposta de <b>quanto consegue investir por mês</b>: <b>$797</b> R$1k–2k+ · <b>$469</b> R$100–1.000 · <b>$297</b> até R$100. <b>Taxa de entrada</b> = entraram no grupo ÷ leads daquela faixa no dia. <span style="color:var(--muted2)">Entradas e saídas vêm das abas de contagem dos grupos na planilha de leads. Passar de 100% num dia significa que entrou gente que não veio dos leads desse dia (cadastro de outro dia, link repassado etc.).</span></div></div>';
+    return weekNav(WK, L.key) + banner + cards +
+      '<div class="section-title">Por grupo <span class="st-line"></span></div>' + table +
+      '<div class="section-title">Taxa de entrada por dia <span class="st-line"></span></div>' + chart +
+      '<div class="section-title">Dia a dia <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted2)">· entraram / leads da faixa e a taxa</span><span class="st-line"></span></div>' + dtable;
+  }
+  function grpChart(host, days) {
+    if (!host) return;
+    if (!days || !days.length) { host.innerHTML = '<div class="empty">Sem dados no período.</div>'; return; }
+    var TK = ['t797', 't469', 't297'], defs = {}; TIER_DEF.forEach(function (t) { defs[t.k] = t; });
+    function r(i, l) { return l ? i / l : null; }
+    var series = TK.map(function (k) { return { k: k, col: defs[k].col, lab: defs[k].lab, v: days.map(function (x) { return r(x.i[k], x[k]); }) }; });
+    series.push({ k: 'tot', col: '#c9d4ea', lab: 'Total', dash: true, v: days.map(function (x) { return r(x.i.t797 + x.i.t469 + x.i.t297, x.ld); }) });
+    var mx = 1; series.forEach(function (s) { s.v.forEach(function (v) { if (v != null && v > mx) mx = v; }); });
+    mx = Math.min(Math.ceil(mx * 4) / 4, 3);
+    var W = 900, H = 240, pl = 44, pr = 12, pt = 12, pb = 26, pw = W - pl - pr, ph = H - pt - pb, n = days.length;
+    function x(i) { return pl + (n === 1 ? pw / 2 : pw * i / (n - 1)); }
+    function y(v) { return pt + ph - Math.min(v, mx) / mx * ph; }
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet" style="width:100%;height:auto">';
+    for (var k = 0; k <= 4; k++) { var v = mx * k / 4, yy = y(v); s += '<line x1="' + pl + '" y1="' + yy + '" x2="' + (W - pr) + '" y2="' + yy + '" stroke="var(--line)"></line><text x="' + (pl - 5) + '" y="' + (yy + 3) + '" text-anchor="end" font-size="9" fill="var(--muted2)">' + fPct(v, 0) + '</text>'; }
+    if (mx > 1) { var y1 = y(1); s += '<line x1="' + pl + '" y1="' + y1 + '" x2="' + (W - pr) + '" y2="' + y1 + '" stroke="var(--muted2)" stroke-dasharray="2 3"></line>'; }
+    series.forEach(function (se) {
+      var dPath = '', pen = false;
+      se.v.forEach(function (v, i) { if (v == null) { pen = false; return; } dPath += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1) + ' '; pen = true; });
+      s += '<path d="' + dPath + '" fill="none" stroke="' + se.col + '" stroke-width="' + (se.dash ? 1.6 : 2.2) + '"' + (se.dash ? ' stroke-dasharray="5 4"' : '') + '></path>';
+      se.v.forEach(function (v, i) { if (v != null) s += '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(v).toFixed(1) + '" r="2.6" fill="' + se.col + '"></circle>'; });
+    });
+    v2Ticks(days.map(function (d) { return d.d; })).forEach(function (i) { s += '<text x="' + x(i).toFixed(1) + '" y="' + (H - 7) + '" text-anchor="middle" font-size="9" fill="var(--muted2)">' + dfmt(days[i].d) + '</text>'; });
+    var bw = n > 1 ? pw / (n - 1) : pw;
+    days.forEach(function (d, i) { s += '<rect class="v2hit" data-i="' + i + '" x="' + (x(i) - bw / 2).toFixed(1) + '" y="' + pt + '" width="' + bw.toFixed(1) + '" height="' + ph + '" fill="transparent"></rect>'; });
+    s += '</svg>';
+    host.innerHTML = '<div class="v2chart">' + s + '</div>';
+    Array.prototype.forEach.call(host.querySelectorAll('.v2hit'), function (rc) {
+      rc.addEventListener('mousemove', function (e) {
+        var d = days[+rc.getAttribute('data-i')], ti = d.i.t797 + d.i.t469 + d.i.t297;
+        var html = '<div class="tt-t">' + dfull(d.d) + '</div>';
+        TK.forEach(function (k) { html += '<div class="tt-r"><span style="color:' + defs[k].col + '">' + defs[k].lab + ' <span style="color:var(--muted2)">' + fInt(d.i[k]) + '/' + fInt(d[k]) + '</span></span><b>' + fPct(r(d.i[k], d[k])) + '</b></div>'; });
+        html += '<div class="tt-r"><span>Total <span style="color:var(--muted2)">' + fInt(ti) + '/' + fInt(d.ld) + '</span></span><b>' + fPct(r(ti, d.ld)) + '</b></div>';
+        showTip(html, e);
+      });
+      rc.addEventListener('mouseleave', hideTip);
+    });
+  }
   function cap30View(lo, hi) {
     var banner = '<div class="banner" style="margin-bottom:14px">🚀 <div><b>Captação 30/09</b> — gasto e leads <b>a partir de 30/09</b>: queries do YOUTUBE_LIVE (Meta + Google) cruzadas com os leads novos da <b>aba v9</b> (deduplicados por email). Meta com imposto ×1,1385; Google sem.</div></div>';
     return captacaoView(D.cap30, lo, hi, banner, 'Sem dados de captação a partir de 30/09 ainda. · atualiza a cada 3h.');
@@ -2439,7 +2551,7 @@
   var mounted = {};
   var CUR = 'live';   // funil único da dash: Live YouTube
   function show(tab) {
-    var subs = { otim: 1, roas: 1, perfil: 1, resp: 1, acomp: 1, consol: 1, v2: 1, leads: 1, cap30: 1, pages: 1, lotes: 1, perp: 1, qua: 1 };
+    var subs = { otim: 1, roas: 1, perfil: 1, resp: 1, acomp: 1, consol: 1, v2: 1, leads: 1, cap30: 1, pages: 1, lotes: 1, perp: 1, qua: 1, grupos: 1 };
     if (loteByKey(tab)) { LOTE_SEL = tab; tab = 'lotes'; }   // link #s2/#s5 -> aba Funil Terça na semana certa
     else if (perpByKey(tab)) { PERP_SEL = tab; tab = 'perp'; }
     else if (quaByKey(tab)) { QUA_SEL = tab; tab = 'qua'; }   // link #q1 -> aba Quarta na semana certa   // link #p2 -> aba Funil Segunda na semana certa
